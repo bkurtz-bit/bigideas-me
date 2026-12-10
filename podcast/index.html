@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Big Ideas in Growth with Bruce Kurtz</title>
+<meta name="description" content="A weekly show on how fintech, crypto and AI companies really grow. From Asia to the world. Hosted by Bruce Kurtz.">
+<link rel="canonical" href="https://bigideas.me/podcast/">
+<meta name="theme-color" content="#0F2357">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Big Ideas in Growth">
+<meta property="og:title" content="Big Ideas in Growth with Bruce Kurtz">
+<meta property="og:description" content="How fintech, crypto and AI companies really grow. From Asia to the world.">
+<meta property="og:url" content="https://bigideas.me/podcast/">
+<meta property="og:image" content="https://bigideas.me/podcast/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400..800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--cobalt:#2A66E0;--sq:#5B8CF0;--ink:#0A0A0B;--paper:#F4F4F6;--mist:#A9B4CC;--soft:#8FA8E8;--line:rgba(169,180,204,.18)}
+html{-webkit-text-size-adjust:100%}
+body{font-family:'Archivo',system-ui,sans-serif;color:var(--paper);background:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.wm{font-weight:800;letter-spacing:-.035em;line-height:.92;white-space:nowrap}
+.wm .l2{font-weight:500;letter-spacing:-.02em;color:var(--mist)}
+.ii{position:relative;display:inline-block}
+.ii::after{content:"";position:absolute;left:50%;width:.2em;height:.2em;background:var(--cobalt);transform:translateX(-50%);top:-.12em}
+header{position:sticky;top:0;z-index:5;background:rgba(10,10,11,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;height:64px}
+.bar .wm{font-size:22px;text-decoration:none}
+.btn{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:16px;text-decoration:none;padding:14px 22px;border-radius:6px;transition:background-color .15s ease,transform .1s ease;-webkit-tap-highlight-color:transparent}
+.btn:active{transform:scale(.97)}
+.btn--main{background:var(--cobalt);color:#fff}
+.btn--ghost{border:1px solid rgba(169,180,204,.35);color:var(--paper)}
+@media (hover:hover){.btn--main:hover{background:#3a74ea}.btn--ghost:hover{background:rgba(169,180,204,.1)}}
+.bar .btn{padding:9px 16px;font-size:14px;gap:5px}
+.hero{background:linear-gradient(160deg,#1F55C9 0%,#173E96 28%,#0F2357 55%,#0A0A0B 85%);overflow:hidden}
+.hero__in{display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:end;padding-top:96px}
+.hero .wm{font-size:clamp(52px,8.2vw,104px)}
+.hero p.tag{font-size:clamp(19px,2.1vw,24px);color:#DCE3F5;max-width:30ch;margin:28px 0 10px;line-height:1.4}
+.hero p.host{color:var(--mist);font-size:17px;margin-bottom:32px}
+.hero p.host b{color:var(--paper);font-weight:600}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;padding-bottom:96px}
+.hero__photo{align-self:end;height:100%;min-height:460px;margin-bottom:-1px;background:url('bruce.jpg') 50% 18%/cover no-repeat;filter:grayscale(1) contrast(1.05);-webkit-mask-image:radial-gradient(ellipse 50% 52% at 50% 44%,#000 50%,transparent 88%);mask-image:radial-gradient(ellipse 50% 52% at 50% 44%,#000 50%,transparent 88%)}
+section{padding:88px 0;border-bottom:1px solid var(--line)}
+.kicker{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin-bottom:18px}
+.kicker::before{content:"";width:10px;height:10px;background:var(--cobalt)}
+h2{font-size:clamp(30px,4vw,44px);line-height:1.1;letter-spacing:-.025em;font-weight:700;max-width:22ch;margin-bottom:40px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{border-top:2px solid var(--cobalt);padding-top:22px}
+.card h3{font-size:22px;font-weight:700;letter-spacing:-.01em;margin-bottom:4px}
+.card .when{color:var(--soft);font-weight:600;font-size:15px;margin-bottom:12px}
+.card p{color:var(--mist);font-size:17px}
+.desks{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+.desk{background:var(--ink);padding:26px 22px}
+.desk h3{font-size:19px;font-weight:700;margin-bottom:8px}
+.desk p{color:var(--mist);font-size:16px}
+.note{color:var(--mist);font-size:15px;margin-top:20px}
+.hostrow{display:grid;grid-template-columns:240px 1fr;gap:56px;align-items:center}
+.hostrow img{width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;object-position:50% 12%;filter:grayscale(1);border-radius:50%;display:block}
+.hostrow p{font-size:19px;color:#DCE3F5;max-width:52ch;margin-bottom:16px}
+.guest{background:linear-gradient(160deg,#173E96 0%,#0F2357 60%,#0A0A0B 100%);border-bottom:0}
+.guest p{font-size:19px;color:#DCE3F5;max-width:54ch;margin-bottom:30px}
+footer{padding:40px 0 56px;color:var(--mist);font-size:14px}
+footer .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
+footer a{color:var(--mist)}
+@media (max-width:880px){
+  .hero__in{grid-template-columns:1fr;padding-top:64px;gap:0}
+  .hero__photo{display:none}
+  .ctas{padding-bottom:72px}
+  .grid3{grid-template-columns:1fr;gap:32px}
+  .desks{grid-template-columns:1fr 1fr}
+  .hostrow{grid-template-columns:1fr;gap:28px}
+  .hostrow img{max-width:160px}
+  section{padding:64px 0}
+}
+@media (max-width:420px){.desks{grid-template-columns:1fr}.bar .btn span.long{display:none}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="wm" href="#top" aria-label="Big Ideas in Growth">b<span class="ii">ı</span>g <span class="ii">ı</span>deas <span class="l2">in growth</span></a>
+    <a class="btn btn--main" href="https://www.youtube.com/@bigideasingrowth?sub_confirmation=1" target="_blank" rel="noopener"><span>Subscribe</span><span class="long">on YouTube</span></a>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap hero__in">
+      <div>
+        <h1 class="wm">b<span class="ii">ı</span>g <span class="ii">ı</span>deas<br><span class="l2">in growth</span></h1>
+        <p class="tag">How fintech, crypto and AI companies really grow. From Asia to the world.</p>
+        <p class="host">with <b>Bruce Kurtz</b></p>
+        <div class="ctas">
+          <a class="btn btn--main" href="https://www.youtube.com/@bigideasingrowth" target="_blank" rel="noopener">Watch on YouTube</a>
+          <a class="btn btn--ghost" href="#guest">Be a guest</a>
+        </div>
+      </div>
+      <div class="hero__photo" role="img" aria-label="Bruce Kurtz"></div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="kicker">The show</div>
+      <h2>The growth moves behind the brands Asia actually uses.</h2>
+      <div class="grid3">
+        <div class="card">
+          <h3>Shorts</h3>
+          <div class="when">Monday, Wednesday, Friday</div>
+          <p>One story, one lesson. How a payments app, a bank or an AI product really won its market.</p>
+        </div>
+        <div class="card">
+          <h3>Episodes</h3>
+          <div class="when">Starting soon</div>
+          <p>Conversations with founders and operators building in Asia and taking it global.</p>
+        </div>
+        <div class="card">
+          <h3>Resident Desks</h3>
+          <div class="when">Rotating each week</div>
+          <p>Regulars who know one beat deeply and come back to tell you what changed.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="kicker">Resident Desks</div>
+      <h2>Four beats we keep coming back to.</h2>
+      <div class="desks">
+        <div class="desk"><h3>AI Desk</h3><p>What AI changes for growth, payments and the people who run them.</p></div>
+        <div class="desk"><h3>Talent Desk</h3><p>The hiring market for fintech, crypto and AI teams across Asia.</p></div>
+        <div class="desk"><h3>Philippines Desk</h3><p>Wallets, remittances and the brands winning one of the region's busiest markets.</p></div>
+        <div class="desk"><h3>Vietnam Desk</h3><p>A fast, young, mobile market and what global brands get wrong about it.</p></div>
+      </div>
+      <p class="note">No price predictions. No hype. Just how growth actually happens.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap hostrow">
+      <img src="bruce.jpg" alt="Bruce Kurtz" width="600" height="600">
+      <div>
+        <div class="kicker">Your host</div>
+        <h2 style="margin-bottom:24px">Bruce Kurtz</h2>
+        <p>I've spent almost 20 years in marketing, most of it in payments, crypto and fintech, from Los Angeles to Shenzhen to Bangkok.</p>
+        <p>This show is the conversation I keep having over coffee: what actually made a product take off, and what the rest of us can borrow from it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="guest" id="guest">
+    <div class="wrap">
+      <div class="kicker">Be a guest</div>
+      <h2>Building something in Asia, or taking it global?</h2>
+      <p>If you lead growth, product or a company in fintech, crypto or AI, I'd like to hear how you did it. Episodes are recorded remotely, and every one is shared on YouTube and LinkedIn.</p>
+      <a class="btn btn--main" href="mailto:bruce@bigideas.me?subject=Big%20Ideas%20in%20Growth%20guest">Email Bruce</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap row">
+    <span>Big Ideas in Growth is produced by Big Ideas Group Ltd. Nothing here is financial advice.</span>
+    <span><a href="https://www.youtube.com/@bigideasingrowth" target="_blank" rel="noopener">YouTube</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
