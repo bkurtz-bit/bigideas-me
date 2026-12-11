@@ -80,8 +80,13 @@
     reschedule: params.get('reschedule'), former: null, loadingMonth: false, autoAdvanced: 0, error: ''
   };
 
+  var keep = (function () {
+    var k = new URLSearchParams(location.search), o = [];
+    ['name', 'email'].forEach(function (n) { if (k.get(n)) o.push(n + '=' + encodeURIComponent(k.get(n))); });
+    return o.join('&');
+  })();
   function setUrl(q, replace) {
-    var u = location.pathname + (q ? '?' + q : '');
+    var u = location.pathname + ((q || keep) ? '?' + [q, keep].filter(Boolean).join('&') : '');
     if (replace) history.replaceState(null, '', u); else history.pushState(null, '', u);
   }
 
@@ -403,6 +408,9 @@
       '<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
       '<p class="err" id="err" role="alert"></p>' +
       '<button class="btn" type="submit" id="go">Schedule event</button></form></section>';
+    var pre = new URLSearchParams(location.search);
+    if (pre.get('name')) document.getElementById('name').value = pre.get('name').slice(0, 100);
+    if (pre.get('email')) document.getElementById('email').value = pre.get('email').slice(0, 254);
     bindBack(function () { renderCalendarStep(); });
     document.getElementById('addg').addEventListener('click', function () {
       this.hidden = true; var gf = document.getElementById('gfield'); gf.hidden = false; gf.querySelector('textarea').focus();
