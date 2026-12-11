@@ -46,7 +46,7 @@
   }
 
   function loginView(note) {
-    var errs = { not_allowed: 'That Google account is not allowed here.', expired: 'The sign in took too long. Please try again.', calendar_scope: 'Please allow calendar access on the Google screen.', access_denied: 'Google sign in was cancelled.', token: 'Google sign in failed. Please try again.' };
+    var errs = { not_allowed: 'That Google account is not allowed here.', expired: 'The sign in took too long. Please try again.', calendar_scope: 'Please allow calendar access on the Google screen.', access_denied: 'Google sign in was cancelled.', token: 'Google sign in failed. Please try again.', setup: 'The Google keys are not saved on the server yet. Save GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, then try again.' };
     app.innerHTML = '<div class="panel login"><h2>Sign in</h2><p>Use your bigideas.me Google account.</p>' +
       (note || hashErr ? '<p class="err">' + esc(note || errs[hashErr] || hashErr) + '</p>' : '') +
       '<a class="btn" href="' + esc(API) + '/auth/google/start">Sign in with Google</a></div>';
