@@ -255,7 +255,7 @@
 
   function editType(t) {
     var isNew = !t;
-    t = t || { title: '', slug: '', description: '', duration: 30, interval_min: 30, buffer_before: 0, buffer_after: 0, min_notice: 240, max_per_day: 0, horizon_days: 60, location_kind: 'meet', location_detail: '', questions: [], hours: null, secret: false, active: true, sort: 10 };
+    t = t || { title: '', slug: '', description: '', duration: 30, interval_min: 30, buffer_before: 0, buffer_after: 0, min_notice: 240, max_per_day: 0, horizon_days: 60, location_kind: 'meet', location_detail: '', questions: [{ id: 'notes', label: 'Please share anything that will help prepare for our meeting.', type: 'textarea', required: false }], hours: null, secret: false, active: true, sort: 10 };
     var qs = t.questions.map(function (q) { return Object.assign({}, q); });
     app.innerHTML = '<div class="panel"><h2>' + (isNew ? 'New meeting type' : 'Edit meeting type') + '</h2><p class="sub">Changes apply to new bookings only.</p>' +
       '<div class="grid2"><div class="field"><label for="title">Name</label><input id="title" maxlength="100" value="' + esc(t.title) + '"></div>' +
