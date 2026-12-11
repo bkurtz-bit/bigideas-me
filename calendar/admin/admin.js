@@ -349,6 +349,15 @@
     { k: 'logo', label: 'Logo', hint: 'Optional. PNG with a clear background looks best.', max: 800 }
   ];
 
+  var REM = [[10080, '1 week before'], [2880, '2 days before'], [1440, '24 hours before'], [720, '12 hours before'], [240, '4 hours before'], [120, '2 hours before'], [60, '1 hour before'], [30, '30 minutes before'], [15, '15 minutes before']];
+  function remindersPanel() {
+    var on = settings.reminders || [];
+    return '<div class="panel"><h2>Reminder emails</h2><p class="sub">Sent to the guest from your Gmail, with the Meet link and a reschedule or cancel link. Pick up to 3, or none to turn them off.</p>' +
+      '<div class="grid2">' + REM.map(function (r) {
+        return '<label class="chk"><input type="checkbox" data-rem="' + r[0] + '"' + (on.indexOf(r[0]) >= 0 ? ' checked' : '') + '>' + r[1] + '</label>';
+      }).join('') + '</div><div class="bar"><button type="button" class="btn" id="saveR">Save reminders</button></div></div>';
+  }
+
   function brandingPanel(b) {
     return '<div class="panel"><h2>Branding</h2><p class="sub">How your booking page looks to guests.</p>' +
       SLOTS.map(function (x) {
@@ -428,7 +437,7 @@
         '<p class="status' + (ok || g.fake ? '' : ' bad') + '"><i></i>' + (g.fake ? 'Test mode (fake Google)' : ok ? 'Connected as ' + esc(me.email) : g.status === 'expired' ? 'Connection expired, please reconnect' : 'Not connected') + '</p>' +
         '<div class="bar"><a class="btn sm" href="' + esc(API) + '/auth/google/start?connect=1">' + (ok ? 'Reconnect' : 'Connect Google') + '</a>' +
         (g.connected ? '<button type="button" class="btn ghost sm" id="disc">Disconnect</button>' : '') + '</div></div>' +
-        brandingPanel(brand) +
+        brandingPanel(brand) + remindersPanel() +
         '<div class="panel"><h2>Your booking page</h2><p class="sub">Shown at the top of <a href="' + esc(SITE) + '" target="_blank" rel="noopener">' + esc(SITE.replace(/^https?:\/\//, '')) + '</a></p>' +
         '<div class="grid2"><div class="field"><label for="nm">Name</label><input id="nm" maxlength="100" value="' + esc(settings.name) + '"></div>' +
         '<div class="field"><label for="hl">Headline</label><input id="hl" maxlength="160" value="' + esc(settings.headline) + '"></div></div>' +
@@ -441,6 +450,11 @@
       });
       document.getElementById('out').addEventListener('click', function () { signOut(false); });
       bindBranding();
+      document.getElementById('saveR').addEventListener('click', function () {
+        var v = [].map.call(app.querySelectorAll('[data-rem]:checked'), function (c) { return +c.dataset.rem; });
+        if (v.length > 3) { toast('Pick up to 3 reminders', true); return; }
+        save({ reminders: v }, v.length ? 'Reminders saved' : 'Reminders turned off');
+      });
       var dc = document.getElementById('disc');
       if (dc) dc.addEventListener('click', function () {
         if (!window.confirm('Disconnect Google? Booking stops until you connect again.')) return;
