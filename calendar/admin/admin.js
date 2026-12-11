@@ -1,0 +1,366 @@
+(function () {
+  'use strict';
+  var API = window.CAL_API;
+  var app = document.getElementById('app');
+  var tabs = document.getElementById('tabs');
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var ORDER = [1, 2, 3, 4, 5, 6, 0];
+  var SITE = location.origin + location.pathname.replace(/admin\/?.*$/, '');
+  var token = '';
+  try { token = localStorage.calAdmin || ''; } catch (e) {}
+  var settings = null, me = null, scope = 'upcoming';
+
+  // token or error from the Google sign in redirect
+  var h = new URLSearchParams(location.hash.slice(1));
+  var hashErr = h.get('error');
+  if (h.get('token')) { token = h.get('token'); try { localStorage.calAdmin = token; } catch (e) {} }
+  if (location.hash) history.replaceState(null, '', location.pathname);
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function api(path, opts) {
+    opts = opts || {};
+    var hd = { authorization: 'Bearer ' + token };
+    if (opts.body) hd['content-type'] = 'application/json';
+    return fetch(API + path, { method: opts.method || 'GET', headers: hd, body: opts.body ? JSON.stringify(opts.body) : undefined })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (r.status === 401) { signOut(true); throw new Error('Please sign in again'); }
+          if (!r.ok) throw new Error(j.error || 'Something went wrong');
+          return j;
+        });
+      }, function () { throw new Error('Could not reach the booking service'); });
+  }
+
+  var tt;
+  function toast(text, bad) {
+    var t = document.getElementById('toast');
+    t.textContent = text; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false;
+    clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, bad ? 5000 : 2400);
+  }
+
+  function signOut(quiet) {
+    token = ''; try { delete localStorage.calAdmin; } catch (e) {}
+    tabs.hidden = true;
+    loginView(quiet ? 'Your session ended. Please sign in again.' : '');
+  }
+
+  function loginView(note) {
+    var errs = { not_allowed: 'That Google account is not allowed here.', expired: 'The sign in took too long. Please try again.', calendar_scope: 'Please allow calendar access on the Google screen.', access_denied: 'Google sign in was cancelled.', token: 'Google sign in failed. Please try again.' };
+    app.innerHTML = '<div class="panel login"><h2>Sign in</h2><p>Use your bigideas.me Google account.</p>' +
+      (note || hashErr ? '<p class="err">' + esc(note || errs[hashErr] || hashErr) + '</p>' : '') +
+      '<a class="btn" href="' + esc(API) + '/auth/google/start">Sign in with Google</a></div>';
+  }
+
+  function fmt(ms, o) { return new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: settings.timezone }, o)).format(new Date(ms)); }
+  function hm(ms) { return fmt(ms, { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(' ', ''); }
+
+  // ---------- tabs ----------
+  tabs.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-tab]');
+    if (!b) return;
+    show(b.dataset.tab);
+  });
+
+  function show(tab) {
+    tabs.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.tab === tab)); });
+    app.innerHTML = '<div class="spin" aria-hidden="true" style="margin-top:60px"></div>';
+    ({ bookings: bookingsView, types: typesView, hours: hoursView, settings: settingsView })[tab]();
+  }
+
+  // ---------- bookings ----------
+  function bookingsView() {
+    api('/api/admin/bookings?scope=' + scope).then(function (j) {
+      var html = '<div class="seg" role="group" aria-label="Which bookings">' +
+        ['upcoming', 'past', 'cancelled'].map(function (s) { return '<button type="button" data-s="' + s + '" aria-pressed="' + (s === scope) + '">' + s[0].toUpperCase() + s.slice(1) + '</button>'; }).join('') + '</div>';
+      if (!me.google.connected && !me.google.fake) html += '<div class="panel"><h2>Google is not connected</h2><p class="sub">Bookings are closed until you connect. Go to Settings.</p></div>';
+      html += '<div class="panel">';
+      if (!j.bookings.length) html += '<p class="empty">No ' + scope + ' bookings.</p>';
+      var last = '';
+      j.bookings.forEach(function (b) {
+        var s = Date.parse(b.start), e = Date.parse(b.end);
+        var day = fmt(s, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+        if (day !== last) { html += '<p class="dayhead">' + esc(day) + '</p>'; last = day; }
+        var det = b.answers.filter(function (a) { return a.value; }).map(function (a) { return '<dt>' + esc(a.label) + '</dt><dd>' + esc(a.value) + '</dd>'; }).join('');
+        if (b.guests.length) det += '<dt>Guests</dt><dd>' + esc(b.guests.join(', ')) + '</dd>';
+        if (b.guest_tz) det += '<dt>Their zone</dt><dd>' + esc(b.guest_tz) + '</dd>';
+        det += '<dt>Booked</dt><dd>' + esc(fmt(Date.parse(b.created_at), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</dd>';
+        if (b.status === 'cancelled') det += '<dt>Cancelled by</dt><dd>' + esc(b.cancelled_by === 'host' ? 'you' : 'guest') + (b.cancel_reason ? ': ' + esc(b.cancel_reason) : '') + '</dd>';
+        html += '<div class="bk"><div class="tm">' + esc(hm(s)) + ' to ' + esc(hm(e)) + '</div><div>' +
+          '<div class="nm">' + esc(b.name) + (b.reschedule_count ? '<span class="tag">moved</span>' : '') + '</div>' +
+          '<div class="em"><a href="mailto:' + esc(b.email) + '">' + esc(b.email) + '</a></div>' +
+          '<div class="ty">' + esc(b.title) + (b.meet_url ? ', <a href="' + esc(b.meet_url) + '" target="_blank" rel="noopener">Meet link</a>' : (b.location ? ', ' + esc(b.location) : '')) + '</div>' +
+          '<details><summary>Details</summary><dl>' + det + '</dl></details></div>' +
+          (scope === 'upcoming' ? '<div><button type="button" class="btn ghost sm" data-cancel="' + esc(b.uid) + '" data-name="' + esc(b.name) + '">Cancel</button></div>' : '<div></div>') +
+          '</div>';
+      });
+      html += '</div>';
+      app.innerHTML = html;
+      app.querySelectorAll('.seg button').forEach(function (b) { b.addEventListener('click', function () { scope = b.dataset.s; bookingsView(); }); });
+      app.querySelectorAll('[data-cancel]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var reason = window.prompt('Cancel the meeting with ' + b.dataset.name + '? They get an email. Add a note for them (optional):', '');
+          if (reason === null) return;
+          b.disabled = true;
+          api('/api/admin/bookings/' + b.dataset.cancel + '/cancel', { method: 'POST', body: { reason: reason } })
+            .then(function () { toast('Cancelled'); bookingsView(); })
+            .catch(function (e) { b.disabled = false; toast(e.message, true); });
+        });
+      });
+    }).catch(function (e) { app.innerHTML = '<div class="panel"><p class="err">' + esc(e.message) + '</p></div>'; });
+  }
+
+  // ---------- weekly hours editor ----------
+  function hoursEditor(el, hours) {
+    var state = {};
+    for (var d = 0; d < 7; d++) state[d] = (hours && hours[d] ? hours[d] : []).map(function (r) { return r.slice(); });
+    function draw() {
+      el.innerHTML = '<div class="wk">' + ORDER.map(function (d) {
+        var rs = state[d];
+        return '<div class="wd"><label class="chk"><input type="checkbox" data-day="' + d + '"' + (rs.length ? ' checked' : '') + '>' + DAYS[d] + '</label><div class="rs">' +
+          (rs.length ? rs.map(function (r, i) {
+            return '<div class="rg"><input type="time" step="900" value="' + esc(r[0]) + '" data-d="' + d + '" data-i="' + i + '" data-k="0" aria-label="' + DAYS[d] + ' start">' +
+              '<span>to</span><input type="time" step="900" value="' + esc(r[1] === '24:00' ? '23:59' : r[1]) + '" data-d="' + d + '" data-i="' + i + '" data-k="1" aria-label="' + DAYS[d] + ' end">' +
+              '<button type="button" class="ib" data-rm="' + d + ':' + i + '" aria-label="Remove time range">&times;</button>' +
+              (i === rs.length - 1 ? '<button type="button" class="ib" data-add="' + d + '" aria-label="Add another range">+</button>' : '') + '</div>';
+          }).join('') : '<span class="off">Unavailable</span>') + '</div></div>';
+      }).join('') + '</div>';
+    }
+    el.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t.dataset.day) { var d = +t.dataset.day; state[d] = t.checked ? [['09:00', '17:00']] : []; draw(); }
+      else if (t.dataset.d) state[+t.dataset.d][+t.dataset.i][+t.dataset.k] = t.value;
+    });
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.rm) { var p = b.dataset.rm.split(':'); state[+p[0]].splice(+p[1], 1); draw(); }
+      if (b.dataset.add) { var dd = +b.dataset.add, last = state[dd][state[dd].length - 1]; state[dd].push([last ? last[1] : '13:00', '18:00']); draw(); }
+    });
+    draw();
+    return function () { return state; };
+  }
+
+  function tzOptions(sel) {
+    var zones = [];
+    try { zones = Intl.supportedValuesOf('timeZone'); } catch (e) {}
+    if (zones.indexOf(sel) < 0) zones.unshift(sel);
+    return zones.map(function (z) { return '<option' + (z === sel ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('');
+  }
+
+  // ---------- availability ----------
+  function hoursView() {
+    Promise.all([api('/api/admin/settings'), api('/api/admin/calendars').catch(function (e) { return { error: e.message, calendars: [] }; })]).then(function (r) {
+      settings = r[0].settings;
+      var cals = r[1];
+      var ov = Object.keys(settings.overrides || {}).sort();
+      app.innerHTML =
+        '<div class="panel"><h2>Weekly hours</h2><p class="sub">When people can book you, in your own time zone.</p>' +
+        '<div class="field" style="max-width:360px"><label for="tz">Your time zone</label><select id="tz">' + tzOptions(settings.timezone) + '</select></div>' +
+        '<div id="wk"></div><div class="bar"><button type="button" class="btn" id="saveH">Save hours</button></div></div>' +
+        '<div class="panel"><h2>Date overrides</h2><p class="sub">Days off, or different hours on one date. These win over the weekly hours.</p>' +
+        '<div id="ovl">' + (ov.length ? '' : '<p class="empty">None yet.</p>') + ov.map(function (k) {
+          var rs = settings.overrides[k];
+          return '<div class="ov"><b>' + esc(new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(k + 'T12:00:00Z'))) + '</b><span>' +
+            (rs.length ? rs.map(function (x) { return esc(x[0]) + ' to ' + esc(x[1]); }).join(', ') : 'Unavailable all day') + '</span><button type="button" class="ib" data-delov="' + esc(k) + '" aria-label="Remove override">&times;</button></div>';
+        }).join('') + '</div>' +
+        '<div class="row" style="margin-top:14px"><input type="date" id="ovd" style="border:1px solid #C9D0DD;border-radius:8px;padding:8px 10px;min-height:44px">' +
+        '<label class="chk"><input type="checkbox" id="ovoff" checked>Unavailable all day</label>' +
+        '<span id="ovr" hidden class="rg"><input type="time" id="ova" value="09:00" step="900" aria-label="Start"> to <input type="time" id="ovb" value="12:00" step="900" aria-label="End"></span>' +
+        '<button type="button" class="btn sm" id="addov">Add</button></div></div>' +
+        '<div class="panel"><h2>Calendars to check</h2><p class="sub">Busy times on these calendars block bookings. New bookings go on your main calendar.</p>' +
+        (cals.error ? '<p class="err">' + esc(cals.error) + '</p>' : cals.calendars.map(function (c) {
+          var on = settings.busy_calendars.indexOf(c.id) >= 0 || (c.primary && settings.busy_calendars.indexOf('primary') >= 0);
+          return '<label class="chk"><input type="checkbox" class="cal" value="' + esc(c.primary ? 'primary' : c.id) + '"' + (on ? ' checked' : '') + '>' + esc(c.name) + (c.primary ? ' <span class="tag">main</span>' : '') + '</label>';
+        }).join('') + '<div class="bar"><button type="button" class="btn" id="saveC">Save calendars</button></div>') + '</div>';
+      var getH = hoursEditor(document.getElementById('wk'), settings.hours);
+      document.getElementById('saveH').addEventListener('click', function () {
+        save({ hours: getH(), timezone: document.getElementById('tz').value }, 'Hours saved');
+      });
+      document.getElementById('ovoff').addEventListener('change', function () { document.getElementById('ovr').hidden = this.checked; });
+      document.getElementById('addov').addEventListener('click', function () {
+        var d = document.getElementById('ovd').value;
+        if (!d) { toast('Pick a date first', true); return; }
+        var o = Object.assign({}, settings.overrides);
+        o[d] = document.getElementById('ovoff').checked ? [] : [[document.getElementById('ova').value, document.getElementById('ovb').value]];
+        save({ overrides: o }, 'Override added', hoursView);
+      });
+      app.querySelectorAll('[data-delov]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var o = Object.assign({}, settings.overrides); delete o[b.dataset.delov];
+          save({ overrides: o }, 'Override removed', hoursView);
+        });
+      });
+      var sc = document.getElementById('saveC');
+      if (sc) sc.addEventListener('click', function () {
+        var list = [].map.call(app.querySelectorAll('.cal:checked'), function (x) { return x.value; });
+        if (!list.length) { toast('Keep at least one calendar', true); return; }
+        save({ busy_calendars: list }, 'Calendars saved');
+      });
+    }).catch(function (e) { app.innerHTML = '<div class="panel"><p class="err">' + esc(e.message) + '</p></div>'; });
+  }
+
+  function save(patch, okText, then) {
+    return api('/api/admin/settings', { method: 'PUT', body: patch }).then(function (j) {
+      settings = j.settings; toast(okText); if (then) then();
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  // ---------- meeting types ----------
+  var LOC = { meet: 'Google Meet', phone: 'Phone call (you call them)', in_person: 'In person', custom: 'Custom (Zoom link or other)' };
+
+  function typesView() {
+    api('/api/admin/types').then(function (j) {
+      app.innerHTML = '<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2>Meeting types</h2><button type="button" class="btn sm" id="new">New meeting type</button></div>' +
+        '<p class="sub">Your public page: <a href="' + esc(SITE) + '" target="_blank" rel="noopener">' + esc(SITE.replace(/^https?:\/\//, '')) + '</a></p>' +
+        j.types.map(function (t) {
+          var link = SITE + '?t=' + t.slug;
+          return '<div class="typ' + (t.active ? '' : ' off') + '"><div class="tt"><b>' + esc(t.title) + '</b>' + (t.secret ? '<span class="tag">secret</span>' : '') + (t.active ? '' : '<span class="tag">off</span>') +
+            '<span>' + t.duration + ' min, ' + esc(LOC[t.location_kind]) + '</span><span class="linkbox">' + esc(link.replace(/^https?:\/\//, '')) + '</span></div>' +
+            '<button type="button" class="btn ghost sm" data-copy="' + esc(link) + '">Copy link</button>' +
+            '<button type="button" class="btn ghost sm" data-edit="' + t.id + '">Edit</button></div>';
+        }).join('') + '</div>';
+      document.getElementById('new').addEventListener('click', function () { editType(null); });
+      app.querySelectorAll('[data-copy]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.copy) : Promise.reject()).then(function () { toast('Link copied'); }, function () { window.prompt('Copy this link', b.dataset.copy); });
+        });
+      });
+      app.querySelectorAll('[data-edit]').forEach(function (b) {
+        b.addEventListener('click', function () { editType(j.types.filter(function (t) { return t.id === +b.dataset.edit; })[0]); });
+      });
+    }).catch(function (e) { app.innerHTML = '<div class="panel"><p class="err">' + esc(e.message) + '</p></div>'; });
+  }
+
+  function num(id, v, min, max, label, hint) {
+    return '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="number" inputmode="numeric" min="' + min + '" max="' + max + '" value="' + v + '">' + (hint ? '<p class="hint">' + hint + '</p>' : '') + '</div>';
+  }
+
+  function editType(t) {
+    var isNew = !t;
+    t = t || { title: '', slug: '', description: '', duration: 30, interval_min: 30, buffer_before: 0, buffer_after: 0, min_notice: 240, max_per_day: 0, horizon_days: 60, location_kind: 'meet', location_detail: '', questions: [], hours: null, secret: false, active: true, sort: 10 };
+    var qs = t.questions.map(function (q) { return Object.assign({}, q); });
+    app.innerHTML = '<div class="panel"><h2>' + (isNew ? 'New meeting type' : 'Edit meeting type') + '</h2><p class="sub">Changes apply to new bookings only.</p>' +
+      '<div class="grid2"><div class="field"><label for="title">Name</label><input id="title" maxlength="100" value="' + esc(t.title) + '"></div>' +
+      '<div class="field"><label for="slug">Link name</label><input id="slug" maxlength="40" value="' + esc(t.slug) + '"><p class="hint">' + esc(SITE.replace(/^https?:\/\//, '')) + '?t=<b id="slugv">' + esc(t.slug) + '</b></p></div></div>' +
+      '<div class="field"><label for="desc">Description</label><textarea id="desc" maxlength="2000">' + esc(t.description) + '</textarea></div>' +
+      '<div class="grid2"><div class="field"><label for="loc">Where</label><select id="loc">' + Object.keys(LOC).map(function (k) { return '<option value="' + k + '"' + (k === t.location_kind ? ' selected' : '') + '>' + LOC[k] + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field" id="ldw"><label for="ld">Address or link</label><input id="ld" maxlength="300" value="' + esc(t.location_detail) + '"></div></div>' +
+      '<div class="grid2">' + num('dur', t.duration, 5, 480, 'Length (minutes)') + num('int', t.interval_min, 5, 480, 'Start times every (minutes)', 'Use 15 or 30 for more options') + '</div>' +
+      '<div class="grid2">' + num('bb', t.buffer_before, 0, 240, 'Buffer before (minutes)') + num('ba', t.buffer_after, 0, 240, 'Buffer after (minutes)') + '</div>' +
+      '<div class="grid2">' + num('mn', Math.round(t.min_notice / 60 * 10) / 10, 0, 720, 'Minimum notice (hours)', 'No bookings closer to now than this') + num('hz', t.horizon_days, 1, 365, 'Book up to (days ahead)') + '</div>' +
+      '<div class="grid2">' + num('mpd', t.max_per_day, 0, 50, 'Max of this type per day', '0 means no limit') + num('srt', t.sort, 0, 999, 'Order on your page', 'Lower shows first') + '</div>' +
+      '<h2 style="margin-top:10px">Questions for the guest</h2><p class="sub">Name and email are always asked.</p><div id="qs"></div>' +
+      '<button type="button" class="btn ghost sm" id="addq">Add question</button>' +
+      '<h2 style="margin-top:26px">Hours</h2><label class="chk"><input type="checkbox" id="own"' + (t.hours ? ' checked' : '') + '>Use different hours for this type</label><div id="ownh"' + (t.hours ? '' : ' hidden') + '></div>' +
+      '<h2 style="margin-top:26px">Visibility</h2><label class="chk"><input type="checkbox" id="act"' + (t.active ? ' checked' : '') + '>Open for booking</label>' +
+      '<label class="chk"><input type="checkbox" id="sec"' + (t.secret ? ' checked' : '') + '>Secret: only people with the link can book, not listed on your page</label>' +
+      '<p class="err" id="err" role="alert" style="margin-top:16px"></p>' +
+      '<div class="bar"><button type="button" class="btn" id="save">Save</button><button type="button" class="btn ghost" id="cancel">Back</button>' +
+      (isNew ? '' : '<button type="button" class="btn ghost" id="del" style="margin-left:auto;color:var(--bad)">Delete</button>') + '</div></div>';
+
+    var $ = function (id) { return document.getElementById(id); };
+    function ldShow() { $('ldw').hidden = !($('loc').value === 'in_person' || $('loc').value === 'custom'); }
+    $('loc').addEventListener('change', ldShow); ldShow();
+    var slugTouched = !isNew;
+    $('title').addEventListener('input', function () {
+      if (slugTouched) return;
+      $('slug').value = this.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+      $('slugv').textContent = $('slug').value;
+    });
+    $('slug').addEventListener('input', function () { slugTouched = true; $('slugv').textContent = this.value; });
+
+    function drawQ() {
+      $('qs').innerHTML = qs.map(function (q, i) {
+        return '<div class="q"><input type="text" value="' + esc(q.label) + '" data-qi="' + i + '" placeholder="Question" aria-label="Question ' + (i + 1) + '" maxlength="200">' +
+          '<select data-qt="' + i + '" aria-label="Answer type"><option value="text"' + (q.type === 'text' ? ' selected' : '') + '>One line</option><option value="textarea"' + (q.type === 'textarea' ? ' selected' : '') + '>Paragraph</option><option value="phone"' + (q.type === 'phone' ? ' selected' : '') + '>Phone</option></select>' +
+          '<label class="chk"><input type="checkbox" data-qr="' + i + '"' + (q.required ? ' checked' : '') + '>Required</label>' +
+          '<button type="button" class="ib" data-qd="' + i + '" aria-label="Remove question">&times;</button></div>';
+      }).join('');
+    }
+    $('qs').addEventListener('input', function (e) { if (e.target.dataset.qi) qs[+e.target.dataset.qi].label = e.target.value; });
+    $('qs').addEventListener('change', function (e) {
+      if (e.target.dataset.qt) qs[+e.target.dataset.qt].type = e.target.value;
+      if (e.target.dataset.qr) qs[+e.target.dataset.qr].required = e.target.checked;
+    });
+    $('qs').addEventListener('click', function (e) { var b = e.target.closest('[data-qd]'); if (b) { qs.splice(+b.dataset.qd, 1); drawQ(); } });
+    $('addq').addEventListener('click', function () {
+      if (qs.length >= 10) { toast('Up to 10 questions', true); return; }
+      var n = 1; while (qs.some(function (q) { return q.id === 'q' + n; })) n++;
+      qs.push({ id: 'q' + n, label: '', type: 'text', required: false }); drawQ();
+      var inputs = $('qs').querySelectorAll('input[type=text]'); inputs[inputs.length - 1].focus();
+    });
+    drawQ();
+
+    var getH = null;
+    function ensureH() { if (!getH) getH = hoursEditor($('ownh'), t.hours || (settings && settings.hours) || null); }
+    if (t.hours) ensureH();
+    $('own').addEventListener('change', function () {
+      $('ownh').hidden = !this.checked;
+      if (this.checked && !getH) {
+        if (settings) ensureH();
+        else api('/api/admin/settings').then(function (j) { settings = j.settings; ensureH(); });
+      }
+    });
+
+    $('cancel').addEventListener('click', typesView);
+    if ($('del')) $('del').addEventListener('click', function () {
+      if (!window.confirm('Delete "' + t.title + '"? If it has bookings it is switched off instead, so past bookings keep their history.')) return;
+      api('/api/admin/types/' + t.id, { method: 'DELETE' }).then(function () { toast('Deleted'); typesView(); }).catch(function (e) { toast(e.message, true); });
+    });
+    $('save').addEventListener('click', function () {
+      var body = {
+        title: $('title').value, slug: $('slug').value, description: $('desc').value,
+        location_kind: $('loc').value, location_detail: $('ld').value,
+        duration: +$('dur').value, interval_min: +$('int').value, buffer_before: +$('bb').value, buffer_after: +$('ba').value,
+        min_notice: Math.round(+$('mn').value * 60), horizon_days: +$('hz').value, max_per_day: +$('mpd').value, sort: +$('srt').value,
+        questions: qs.filter(function (q) { return q.label.trim(); }),
+        hours: $('own').checked && getH ? getH() : null,
+        active: $('act').checked, secret: $('sec').checked
+      };
+      var btn = this; btn.disabled = true; $('err').textContent = '';
+      api('/api/admin/types' + (isNew ? '' : '/' + t.id), { method: isNew ? 'POST' : 'PUT', body: body })
+        .then(function () { toast('Saved'); typesView(); })
+        .catch(function (e) { btn.disabled = false; $('err').textContent = e.message; });
+    });
+  }
+
+  // ---------- settings ----------
+  function settingsView() {
+    Promise.all([api('/api/admin/settings'), api('/api/admin/me')]).then(function (r) {
+      settings = r[0].settings; me = r[1];
+      var g = me.google;
+      var ok = g.connected && g.status !== 'expired';
+      app.innerHTML = '<div class="panel"><h2>Google Calendar</h2><p class="sub">Reads your busy times, adds bookings with a Meet link, and sends alerts from your Gmail.</p>' +
+        '<p class="status' + (ok || g.fake ? '' : ' bad') + '"><i></i>' + (g.fake ? 'Test mode (fake Google)' : ok ? 'Connected as ' + esc(me.email) : g.status === 'expired' ? 'Connection expired, please reconnect' : 'Not connected') + '</p>' +
+        '<div class="bar"><a class="btn sm" href="' + esc(API) + '/auth/google/start?connect=1">' + (ok ? 'Reconnect' : 'Connect Google') + '</a>' +
+        (g.connected ? '<button type="button" class="btn ghost sm" id="disc">Disconnect</button>' : '') + '</div></div>' +
+        '<div class="panel"><h2>Your booking page</h2><p class="sub">Shown at the top of <a href="' + esc(SITE) + '" target="_blank" rel="noopener">' + esc(SITE.replace(/^https?:\/\//, '')) + '</a></p>' +
+        '<div class="grid2"><div class="field"><label for="nm">Name</label><input id="nm" maxlength="100" value="' + esc(settings.name) + '"></div>' +
+        '<div class="field"><label for="hl">Headline</label><input id="hl" maxlength="160" value="' + esc(settings.headline) + '"></div></div>' +
+        '<div class="field"><label for="wl">Welcome message</label><textarea id="wl" maxlength="600">' + esc(settings.welcome) + '</textarea></div>' +
+        '<div class="field" style="max-width:420px"><label for="ae">Send booking alerts to</label><input id="ae" type="email" maxlength="254" value="' + esc(settings.alert_email) + '"></div>' +
+        '<div class="bar"><button type="button" class="btn" id="saveS">Save</button></div></div>' +
+        '<div class="panel"><h2>Session</h2><p class="sub">Signed in as ' + esc(me.email) + ' on this browser.</p><button type="button" class="btn ghost sm" id="out">Sign out</button></div>';
+      document.getElementById('saveS').addEventListener('click', function () {
+        save({ name: document.getElementById('nm').value, headline: document.getElementById('hl').value, welcome: document.getElementById('wl').value, alert_email: document.getElementById('ae').value }, 'Saved');
+      });
+      document.getElementById('out').addEventListener('click', function () { signOut(false); });
+      var dc = document.getElementById('disc');
+      if (dc) dc.addEventListener('click', function () {
+        if (!window.confirm('Disconnect Google? Booking stops until you connect again.')) return;
+        api('/api/admin/disconnect', { method: 'POST' }).then(function () { toast('Disconnected'); boot(); }).catch(function (e) { toast(e.message, true); });
+      });
+    }).catch(function (e) { app.innerHTML = '<div class="panel"><p class="err">' + esc(e.message) + '</p></div>'; });
+  }
+
+  function boot() {
+    if (!token) { loginView(''); return; }
+    Promise.all([api('/api/admin/me'), api('/api/admin/settings')]).then(function (r) {
+      me = r[0]; settings = r[1].settings;
+      tabs.hidden = false;
+      show(me.google.connected || me.google.fake ? 'bookings' : 'settings');
+    }).catch(function (e) { if (token) app.innerHTML = '<div class="panel"><p class="err">' + esc(e.message) + '</p></div>'; });
+  }
+  boot();
+})();

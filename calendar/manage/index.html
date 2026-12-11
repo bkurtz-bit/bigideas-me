@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Your booking</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F3F5F9">
+<link rel="icon" href="../../podcast/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../cal.css">
+<style>.avatar{background-image:url('../../podcast/bruce.jpg')}</style>
+</head>
+<body>
+<div class="page">
+  <main class="card narrow" id="app" aria-live="polite">
+    <div class="msg"><div class="spin" aria-hidden="true"></div><p class="sr">Loading</p></div>
+  </main>
+  <p class="foot">bigideas.me</p>
+</div>
+<script src="../config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var API = window.CAL_API, app = document.getElementById('app');
+  var uid = new URLSearchParams(location.search).get('b') || '';
+  var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  try { if (localStorage.calTz) tz = localStorage.calTz; } catch (e) {}
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(ms, o) { return new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: tz }, o)).format(new Date(ms)); }
+  function time(ms) { return fmt(ms, { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(' ', ''); }
+  function api(path, opts) {
+    opts = opts || {};
+    return fetch(API + path, { method: opts.method || 'GET', headers: opts.body ? { 'content-type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); },
+        function () { throw new Error('Could not reach the booking service. Please try again.'); });
+  }
+  function msg(h, p) { app.innerHTML = '<div class="msg"><h1>' + esc(h) + '</h1><p>' + p + '</p></div>'; }
+
+  function render(b) {
+    var s = Date.parse(b.start), e = Date.parse(b.end);
+    var head = b.status === 'cancelled' ? 'This meeting is cancelled' : (b.can_change ? 'Your meeting' : 'This meeting has passed');
+    var where = b.meet_url ? 'Google Meet: <a href="' + esc(b.meet_url) + '" target="_blank" rel="noopener">' + esc(b.meet_url.replace('https://', '')) + '</a>' : esc(b.location);
+    var actions = '';
+    if (b.can_change) {
+      actions = '<div class="links">' +
+        (b.type_slug ? '<a class="btn" href="../?t=' + encodeURIComponent(b.type_slug) + '&reschedule=' + encodeURIComponent(b.uid) + '" target="_blank" rel="noopener">Reschedule</a>' : '') +
+        '<button type="button" class="btn ghost" id="cx">Cancel meeting</button></div>' +
+        '<form id="cf" hidden style="width:100%;max-width:460px;margin-top:22px;text-align:left" novalidate>' +
+        '<div class="field"><label for="why">Reason for cancelling <span class="req">(optional)</span></label><textarea id="why" maxlength="1000"></textarea></div>' +
+        '<p class="err" id="err" role="alert"></p><button class="btn danger" type="submit" id="go">Yes, cancel this meeting</button></form>';
+    } else if (b.status === 'cancelled') {
+      actions = '<div class="links"><a class="btn" href="../" target="_blank" rel="noopener">Book a new time</a></div>';
+    }
+    app.innerHTML = '<div class="done"><h1>' + head + '</h1>' +
+      '<div class="summary"><div class="who"><div class="avatar" role="img" aria-label="' + esc(b.host.name) + '"></div><span class="host">' + esc(b.host.name) + '</span></div>' +
+      '<h3>' + esc(b.title) + '</h3><ul class="meta">' +
+      '<li class="' + (b.status === 'cancelled' ? '' : 'hi') + '"><span>' + (b.status === 'cancelled' ? '<s>' : '') + esc(time(s)) + ' to ' + esc(time(e)) + ', ' +
+      esc(fmt(s, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + (b.status === 'cancelled' ? '</s>' : '') + '</span></li>' +
+      '<li><span>' + esc(tz.replace(/_/g, ' ')) + '</span></li>' + (where ? '<li><span>' + where + '</span></li>' : '') + '</ul></div>' + actions + '</div>';
+    var cx = document.getElementById('cx');
+    if (cx) cx.addEventListener('click', function () { cx.hidden = true; var f = document.getElementById('cf'); f.hidden = false; f.querySelector('textarea').focus(); });
+    var cf = document.getElementById('cf');
+    if (cf) cf.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var go = document.getElementById('go'); go.disabled = true; go.textContent = 'Cancelling...';
+      api('/api/booking/' + encodeURIComponent(uid) + '/cancel', { method: 'POST', body: { reason: document.getElementById('why').value } })
+        .then(function () { return api('/api/booking/' + encodeURIComponent(uid)); })
+        .then(render)
+        .catch(function (e) { go.disabled = false; go.textContent = 'Yes, cancel this meeting'; document.getElementById('err').textContent = e.message; });
+    });
+  }
+
+  if (!uid) msg('Booking not found', 'Please use the link from your calendar invite.');
+  else api('/api/booking/' + encodeURIComponent(uid)).then(render).catch(function (e) { msg('Booking not found', esc(e.message)); });
+})();
+</script>
+</body>
+</html>

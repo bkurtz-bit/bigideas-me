@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Calendar admin</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F3F5F9">
+<link rel="icon" href="../../podcast/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../cal.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="top"><div class="in"><b>Calendar admin</b><nav id="tabs" hidden>
+  <button type="button" data-tab="bookings" aria-pressed="true">Bookings</button>
+  <button type="button" data-tab="types">Meeting types</button>
+  <button type="button" data-tab="hours">Availability</button>
+  <button type="button" data-tab="settings">Settings</button>
+</nav></div></header>
+<main class="wrap" id="app" aria-live="polite"><div class="spin" aria-hidden="true" style="margin-top:60px"></div></main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="../config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
