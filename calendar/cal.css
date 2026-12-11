@@ -26,6 +26,9 @@ a{color:var(--blue)}
 .avatar{width:56px;height:56px;border-radius:50%;background-color:#dde3ee;background-image:var(--photo,url('../podcast/bruce.jpg'));background-position:50% 18%;background-size:cover;background-repeat:no-repeat;flex:none}
 .avatar.lg{width:84px;height:84px}
 .host{font-size:15px;font-weight:600;color:var(--ink3)}
+.side .who{flex-direction:column;align-items:flex-start;gap:12px;margin-bottom:18px}
+.side .who .avatar{width:96px;height:96px}
+.side .host{font-size:18px;font-weight:700;color:var(--ink)}
 .side h1{font-size:26px;line-height:1.2;letter-spacing:-.02em;font-weight:700;margin:6px 0 16px;overflow-wrap:anywhere}
 .meta{list-style:none;display:grid;gap:12px;color:var(--ink2);font-weight:600;font-size:15px}
 .meta li{display:flex;gap:10px;align-items:flex-start;overflow-wrap:anywhere}
