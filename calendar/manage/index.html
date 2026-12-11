@@ -12,7 +12,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../cal.css">
-<style>.avatar{background-image:url('../../podcast/bruce.jpg')}</style>
 </head>
 <body>
 <div class="page">
@@ -41,6 +40,10 @@
   function msg(h, p) { app.innerHTML = '<div class="msg"><h1>' + esc(h) + '</h1><p>' + p + '</p></div>'; }
 
   function render(b) {
+    if (b.brand) {
+      if (/^#[0-9A-Fa-f]{6}$/.test(b.brand.color || '')) document.documentElement.style.setProperty('--brand', b.brand.color);
+      if (/^(https:\/\/|http:\/\/localhost[:/])[^\s"'()]+$/.test(b.brand.photo || '')) document.documentElement.style.setProperty('--photo', 'url("' + b.brand.photo + '")');
+    }
     var s = Date.parse(b.start), e = Date.parse(b.end);
     var head = b.status === 'cancelled' ? 'This meeting is cancelled' : (b.can_change ? 'Your meeting' : 'This meeting has passed');
     var where = b.meet_url ? 'Google Meet: <a href="' + esc(b.meet_url) + '" target="_blank" rel="noopener">' + esc(b.meet_url.replace('https://', '')) + '</a>' : esc(b.location);

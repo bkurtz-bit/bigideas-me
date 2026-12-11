@@ -141,11 +141,28 @@
     return function () { return state; };
   }
 
-  function tzOptions(sel) {
+  // UTC offset of a zone right now, in minutes, plus a label like UTC+7 or UTC+5:30
+  function utcOff(z, now) {
+    var v = 'GMT';
+    try { v = new Intl.DateTimeFormat('en-US', { timeZone: z, timeZoneName: 'shortOffset' }).formatToParts(now).filter(function (p) { return p.type === 'timeZoneName'; })[0].value; } catch (e) {}
+    var m = /GMT([+-])(\d{1,2})(?::(\d{2}))?/.exec(v);
+    if (!m) return { min: 0, label: 'UTC+0' };
+    var min = (+m[2] * 60 + (+m[3] || 0)) * (m[1] === '-' ? -1 : 1);
+    return { min: min, label: 'UTC' + m[1] + (+m[2]) + (m[3] && m[3] !== '00' ? ':' + m[3] : '') };
+  }
+  function sortedZones(current, now) {
     var zones = [];
-    try { zones = Intl.supportedValuesOf('timeZone'); } catch (e) {}
-    if (zones.indexOf(sel) < 0) zones.unshift(sel);
-    return zones.map(function (z) { return '<option' + (z === sel ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('');
+    try { zones = Intl.supportedValuesOf('timeZone').slice(); } catch (e) {}
+    if (zones.indexOf('UTC') < 0) zones.push('UTC');
+    if (zones.indexOf(current) < 0) zones.push(current);
+    return zones.map(function (z) { var o = utcOff(z, now); return { z: z, min: o.min, label: o.label }; })
+      .sort(function (a, b) { return a.min - b.min || (a.z < b.z ? -1 : 1); });
+  }
+
+  function tzOptions(sel) {
+    return sortedZones(sel, new Date()).map(function (o) {
+      return '<option value="' + esc(o.z) + '"' + (o.z === sel ? ' selected' : '') + '>(' + o.label + ') ' + esc(o.z.replace(/_/g, ' ')) + '</option>';
+    }).join('');
   }
 
   // ---------- availability ----------
@@ -325,16 +342,93 @@
     });
   }
 
+  // ---------- branding ----------
+  var SLOTS = [
+    { k: 'banner', label: 'Header banner', hint: 'Wide image across the top of your page. About 1500 x 500 works best.', max: 2000 },
+    { k: 'photo', label: 'Headshot', hint: 'Square photo of your face. Shown in a circle.', max: 600 },
+    { k: 'logo', label: 'Logo', hint: 'Optional. PNG with a clear background looks best.', max: 800 }
+  ];
+
+  function brandingPanel(b) {
+    return '<div class="panel"><h2>Branding</h2><p class="sub">How your booking page looks to guests.</p>' +
+      SLOTS.map(function (x) {
+        var url = b[x.k];
+        return '<div class="slot-img"><div class="pv pv-' + x.k + '"' + (url ? ' style="background-image:url(&quot;' + esc(url) + '&quot;)"' : '') + '>' + (url ? '' : '<span>None yet</span>') + '</div>' +
+          '<div class="si"><b>' + x.label + '</b><p class="hint">' + x.hint + '</p><div class="bar">' +
+          '<label class="btn ghost sm upl">Upload<input type="file" accept="image/jpeg,image/png,image/webp" data-up="' + x.k + '" hidden></label>' +
+          (url ? '<button type="button" class="btn ghost sm" data-rmimg="' + x.k + '">Remove</button>' : '') + '</div></div></div>';
+      }).join('') +
+      '<div class="grid2" style="margin-top:18px"><div class="field"><label for="lin">LinkedIn profile</label><input id="lin" maxlength="300" placeholder="linkedin.com/in/yourname" value="' + esc(settings.linkedin_url || '') + '"></div>' +
+      '<div class="field"><label for="web">Website <span class="req">(optional)</span></label><input id="web" maxlength="300" placeholder="yoursite.com" value="' + esc(settings.website_url || '') + '"></div></div>' +
+      '<div class="grid2"><div class="field"><label for="vid">Welcome video link</label><input id="vid" maxlength="300" placeholder="YouTube, Vimeo, Loom or LinkedIn post link" value="' + esc(settings.video_url || '') + '">' +
+      '<p class="hint">Shows under your welcome message. Leave empty for no video.</p></div>' +
+      '<div class="field"><label for="bc">Brand colour</label><div class="row"><input type="color" id="bcp" value="' + esc(settings.brand_color || '#2A66E0') + '" aria-label="Pick colour" style="width:52px;height:48px;border:1px solid #C9D0DD;border-radius:8px;padding:2px;background:#fff">' +
+      '<input id="bc" maxlength="7" value="' + esc(settings.brand_color || '#2A66E0') + '" style="max-width:140px"></div><p class="hint">Buttons and highlighted days. Pick a darker colour so white text stays readable.</p></div></div>' +
+      '<div class="bar"><button type="button" class="btn" id="saveB">Save branding</button></div></div>';
+  }
+
+  function resizeImage(file, max, keepPng) {
+    return new Promise(function (resolve, reject) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { reject(new Error('Please choose a JPG, PNG or WebP image')); return; }
+      var img = new Image();
+      var u = URL.createObjectURL(file);
+      img.onload = function () {
+        var sc = Math.min(1, max / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+        var ctx = c.getContext('2d');
+        var png = keepPng && file.type === 'image/png';
+        if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u);
+        var out = png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86);
+        if (out.length > 1950000) out = c.toDataURL('image/jpeg', 0.7);
+        if (out.length > 1950000) { reject(new Error('Image is too large, please try a smaller one')); return; }
+        resolve(out);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); reject(new Error('Could not read that image')); };
+      img.src = u;
+    });
+  }
+
+  function bindBranding() {
+    app.querySelectorAll('[data-up]').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0];
+        if (!f) return;
+        var slot = SLOTS.filter(function (x) { return x.k === inp.dataset.up; })[0];
+        toast('Uploading...');
+        resizeImage(f, slot.max, slot.k === 'logo')
+          .then(function (dataUrl) { return api('/api/admin/image/' + slot.k, { method: 'PUT', body: { dataUrl: dataUrl } }); })
+          .then(function () { toast(slot.label + ' saved'); settingsView(); })
+          .catch(function (e) { toast(e.message, true); inp.value = ''; });
+      });
+    });
+    app.querySelectorAll('[data-rmimg]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        api('/api/admin/image/' + b.dataset.rmimg, { method: 'DELETE' }).then(function () { toast('Removed'); settingsView(); }).catch(function (e) { toast(e.message, true); });
+      });
+    });
+    var bcp = document.getElementById('bcp'), bc = document.getElementById('bc');
+    bcp.addEventListener('input', function () { bc.value = bcp.value.toUpperCase(); });
+    bc.addEventListener('input', function () { if (/^#[0-9a-fA-F]{6}$/.test(bc.value)) bcp.value = bc.value; });
+    document.getElementById('saveB').addEventListener('click', function () {
+      save({ video_url: document.getElementById('vid').value, brand_color: bc.value, linkedin_url: document.getElementById('lin').value, website_url: document.getElementById('web').value }, 'Branding saved').then(function () { settingsView(); });
+    });
+  }
+
   // ---------- settings ----------
   function settingsView() {
     Promise.all([api('/api/admin/settings'), api('/api/admin/me')]).then(function (r) {
       settings = r[0].settings; me = r[1];
+      var brand = r[0].brand || {};
       var g = me.google;
       var ok = g.connected && g.status !== 'expired';
       app.innerHTML = '<div class="panel"><h2>Google Calendar</h2><p class="sub">Reads your busy times, adds bookings with a Meet link, and sends alerts from your Gmail.</p>' +
         '<p class="status' + (ok || g.fake ? '' : ' bad') + '"><i></i>' + (g.fake ? 'Test mode (fake Google)' : ok ? 'Connected as ' + esc(me.email) : g.status === 'expired' ? 'Connection expired, please reconnect' : 'Not connected') + '</p>' +
         '<div class="bar"><a class="btn sm" href="' + esc(API) + '/auth/google/start?connect=1">' + (ok ? 'Reconnect' : 'Connect Google') + '</a>' +
         (g.connected ? '<button type="button" class="btn ghost sm" id="disc">Disconnect</button>' : '') + '</div></div>' +
+        brandingPanel(brand) +
         '<div class="panel"><h2>Your booking page</h2><p class="sub">Shown at the top of <a href="' + esc(SITE) + '" target="_blank" rel="noopener">' + esc(SITE.replace(/^https?:\/\//, '')) + '</a></p>' +
         '<div class="grid2"><div class="field"><label for="nm">Name</label><input id="nm" maxlength="100" value="' + esc(settings.name) + '"></div>' +
         '<div class="field"><label for="hl">Headline</label><input id="hl" maxlength="160" value="' + esc(settings.headline) + '"></div></div>' +
@@ -346,6 +440,7 @@
         save({ name: document.getElementById('nm').value, headline: document.getElementById('hl').value, welcome: document.getElementById('wl').value, alert_email: document.getElementById('ae').value }, 'Saved');
       });
       document.getElementById('out').addEventListener('click', function () { signOut(false); });
+      bindBranding();
       var dc = document.getElementById('disc');
       if (dc) dc.addEventListener('click', function () {
         if (!window.confirm('Disconnect Google? Booking stops until you connect again.')) return;

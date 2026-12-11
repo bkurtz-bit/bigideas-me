@@ -101,20 +101,45 @@
     app.innerHTML = '<div class="msg"><h1>' + esc(title) + '</h1><p>' + esc(text) + '</p></div>';
   }
 
+  // ---------- branding ----------
+  function safeUrl(u) { return typeof u === 'string' && /^(https:\/\/|http:\/\/localhost[:/])[^\s"'()]+$/.test(u) ? u : ''; }
+  function applyBrand(b) {
+    if (!b) return;
+    var root = document.documentElement.style;
+    if (/^#[0-9A-Fa-f]{6}$/.test(b.color || '')) root.setProperty('--brand', b.color);
+    if (safeUrl(b.photo)) root.setProperty('--photo', 'url("' + b.photo + '")');
+  }
+  function logoHtml(b) { return b && safeUrl(b.logo) ? '<img class="logo" src="' + esc(b.logo) + '" alt="">' : ''; }
+  function linksHtml(b) {
+    if (!b) return '';
+    var out = '';
+    var li = /^https?:\/\/[^\s"'<>]+$/.test(b.linkedin || '') ? b.linkedin : '';
+    var web = /^https?:\/\/[^\s"'<>]+$/.test(b.website || '') ? b.website : '';
+    if (li) out += '<a class="plink" href="' + esc(li) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9h4v12H3zM9 9h3.8v1.7h.1c.5-1 1.8-2 3.8-2 4 0 4.8 2.6 4.8 6V21h-4v-5.4c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9V21H9z"/></svg>LinkedIn</a>';
+    if (web) out += '<a class="plink" href="' + esc(web) + '" target="_blank" rel="noopener">' + ICON.globe + esc(web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')) + '</a>';
+    return out ? '<div class="plinks">' + out + '</div>' : '';
+  }
+  function videoHtml(b, title) {
+    return b && safeUrl(b.video) ? '<div class="video' + (/linkedin\.com/.test(b.video) ? ' li' : '') + '"><iframe src="' + esc(b.video) + '" title="' + esc(title || 'Welcome video') + '" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' : '';
+  }
+
   // ---------- list of meeting types ----------
   function loadList() {
     api('/api/profile').then(function (p) {
       S.profile = p;
-      app.className = 'card narrow';
+      applyBrand(p.brand);
+      var banner = p.brand && safeUrl(p.brand.banner);
+      app.className = 'card narrow' + (banner ? ' has-banner' : '');
       var items = p.types.map(function (t) {
         return '<li><button type="button" class="type" data-slug="' + esc(t.slug) + '"><span class="dot" aria-hidden="true"></span>' +
           '<span class="tt"><b>' + esc(t.title) + '</b><span>' + t.duration + ' min, ' + esc(locText(t)) + '</span></span>' + ICON.chev + '</button></li>';
       }).join('');
-      app.innerHTML = '<div class="intro"><div class="head"><div class="avatar lg" role="img" aria-label="' + esc(p.name) + '"></div>' +
-        '<h1>' + esc(p.name) + '</h1>' + (p.headline ? '<p class="hl">' + esc(p.headline) + '</p>' : '') +
-        (p.welcome ? '<p class="w">' + esc(p.welcome) + '</p>' : '') + '</div>' +
+      app.innerHTML = '<div style="flex:1;min-width:0">' + (banner ? '<div class="banner" style="background-image:url(&quot;' + esc(banner) + '&quot;)" role="img" aria-label="Banner"></div>' : '') +
+        '<div class="intro"><div class="head"><div class="avatar lg" role="img" aria-label="' + esc(p.name) + '"></div>' + logoHtml(p.brand) +
+        '<h1>' + esc(p.name) + '</h1>' + (p.headline ? '<p class="hl">' + esc(p.headline) + '</p>' : '') + linksHtml(p.brand) +
+        (p.welcome ? '<p class="w">' + esc(p.welcome) + '</p>' : '') + videoHtml(p.brand, 'Welcome from ' + p.name) + '</div>' +
         (p.types.length ? '<ul class="types" style="list-style:none">' + items + '</ul>' : '<p class="empty" style="text-align:center;padding:30px">No meeting types are open right now.</p>') +
-        '</div>';
+        '</div></div>';
       app.querySelectorAll('.type').forEach(function (b) {
         b.addEventListener('click', function () { setUrl('t=' + encodeURIComponent(b.dataset.slug)); params = new URLSearchParams(location.search); start(); });
       });
@@ -128,6 +153,7 @@
     if (S.reschedule) jobs.push(api('/api/booking/' + encodeURIComponent(S.reschedule)));
     Promise.all(jobs).then(function (r) {
       S.type = r[0];
+      applyBrand(S.type.brand);
       S.former = r[1] || null;
       if (S.former && !S.former.can_change) {
         fail('This booking can no longer be changed', 'It was cancelled or the time has passed.');
@@ -146,12 +172,15 @@
     var canBack = !S.reschedule;
     return '<aside class="side' + (extra ? '' : ' full') + '">' +
       (canBack ? '<button type="button" class="back" id="back" aria-label="Back">' + ICON.back + '</button>' : '') +
+      logoHtml(t.brand) +
       '<div class="who"><div class="avatar" role="img" aria-label="' + esc(t.host.name) + '"></div><span class="host">' + esc(t.host.name) + '</span></div>' +
+      (extra ? '' : linksHtml(t.brand)) +
       '<h1>' + esc(t.title) + '</h1><ul class="meta">' +
       '<li>' + ICON.clock + '<span>' + t.duration + ' min</span></li>' +
       '<li>' + locIcon(t.location_kind) + '<span>' + esc(locText(t)) + '</span></li>' +
       (extra || '') + '</ul>' +
       (t.description ? '<p class="desc">' + esc(t.description) + '</p>' : '') +
+      (extra ? '' : videoHtml(t.brand, 'Welcome from ' + t.host.name)) +
       (S.former ? '<div class="formerly"><b>Current time</b>' + esc(fmtFull(Date.parse(S.former.start))) + ', ' + esc(fmtTime(Date.parse(S.former.start))) + '</div>' : '') +
       '</aside>';
   }
@@ -204,16 +233,31 @@
     drawMonth();
   }
 
+  // UTC offset of a zone right now, in minutes, plus a label like UTC+7 or UTC+5:30
+  function utcOff(z, now) {
+    var v = 'GMT';
+    try { v = new Intl.DateTimeFormat('en-US', { timeZone: z, timeZoneName: 'shortOffset' }).formatToParts(now).filter(function (p) { return p.type === 'timeZoneName'; })[0].value; } catch (e) {}
+    var m = /GMT([+-])(\d{1,2})(?::(\d{2}))?/.exec(v);
+    if (!m) return { min: 0, label: 'UTC+0' };
+    var min = (+m[2] * 60 + (+m[3] || 0)) * (m[1] === '-' ? -1 : 1);
+    return { min: min, label: 'UTC' + m[1] + (+m[2]) + (m[3] && m[3] !== '00' ? ':' + m[3] : '') };
+  }
+  function sortedZones(current, now) {
+    var zones = [];
+    try { zones = Intl.supportedValuesOf('timeZone').slice(); } catch (e) {}
+    if (zones.indexOf('UTC') < 0) zones.push('UTC');
+    if (zones.indexOf(current) < 0) zones.push(current);
+    return zones.map(function (z) { var o = utcOff(z, now); return { z: z, min: o.min, label: o.label }; })
+      .sort(function (a, b) { return a.min - b.min || (a.z < b.z ? -1 : 1); });
+  }
+
   function fillTz() {
     var sel = document.getElementById('tz');
-    var zones = [];
-    try { zones = Intl.supportedValuesOf('timeZone'); } catch (e) { zones = []; }
-    if (zones.indexOf(tz) < 0) zones.unshift(tz);
     var now = new Date();
-    var html = zones.map(function (z) {
+    var html = sortedZones(tz, now).map(function (o) {
       var t;
-      try { t = new Intl.DateTimeFormat('en-US', { timeZone: z, hour: 'numeric', minute: '2-digit', hourCycle: h24 ? 'h23' : 'h12' }).format(now); } catch (e) { t = ''; }
-      return '<option value="' + esc(z) + '"' + (z === tz ? ' selected' : '') + '>' + esc(tzLabel(z)) + (t ? ' (' + esc(t.toLowerCase().replace(' ', '')) + ')' : '') + '</option>';
+      try { t = new Intl.DateTimeFormat('en-US', { timeZone: o.z, hour: 'numeric', minute: '2-digit', hourCycle: h24 ? 'h23' : 'h12' }).format(now); } catch (e) { t = ''; }
+      return '<option value="' + esc(o.z) + '"' + (o.z === tz ? ' selected' : '') + '>(' + o.label + ') ' + esc(tzLabel(o.z)) + (t ? ', ' + esc(t.toLowerCase().replace(' ', '')) : '') + '</option>';
     }).join('');
     sel.innerHTML = html;
     sel.addEventListener('change', function () {

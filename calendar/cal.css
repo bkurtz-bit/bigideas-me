@@ -1,6 +1,6 @@
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
-  --blue:#2A66E0;--blue-d:#1F55C9;--blue-t:#EAF0FD;--blue-t2:#D9E4FB;
+  --brand:#2A66E0;--blue:var(--brand);--blue-d:color-mix(in srgb,var(--brand) 82%,#000);--blue-t:color-mix(in srgb,var(--brand) 10%,#fff);--blue-t2:color-mix(in srgb,var(--brand) 20%,#fff);
   --ink:#0E1626;--ink2:#47536B;--ink3:#6B7690;--line:#E3E7EF;--bg:#F3F5F9;--card:#fff;
   --ok:#1A7F4B;--bad:#C2362B;
   --ease:cubic-bezier(.23,1,.32,1);
@@ -23,7 +23,7 @@ a{color:var(--blue)}
 .back:active{transform:scale(.95)}
 @media (hover:hover){.back:hover{background:var(--blue-t)}}
 .who{display:flex;align-items:center;gap:12px;margin-bottom:6px}
-.avatar{width:56px;height:56px;border-radius:50%;background:#dde3ee url('../podcast/bruce.jpg') 50% 18%/cover no-repeat;flex:none}
+.avatar{width:56px;height:56px;border-radius:50%;background-color:#dde3ee;background-image:var(--photo,url('../podcast/bruce.jpg'));background-position:50% 18%;background-size:cover;background-repeat:no-repeat;flex:none}
 .avatar.lg{width:84px;height:84px}
 .host{font-size:15px;font-weight:600;color:var(--ink3)}
 .side h1{font-size:26px;line-height:1.2;letter-spacing:-.02em;font-weight:700;margin:6px 0 16px;overflow-wrap:anywhere}
@@ -106,6 +106,25 @@ a{color:var(--blue)}
 .terms{font-size:13px;color:var(--ink3);margin:-4px 0 18px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 
+/* branding */
+.banner{height:180px;background:var(--bg) center/cover no-repeat;border-bottom:1px solid var(--line)}
+.has-banner .intro{padding-top:0}
+.has-banner .intro .avatar{margin-top:-46px;box-shadow:0 0 0 4px #fff}
+.logo{display:block;max-height:40px;max-width:180px;object-fit:contain;margin-bottom:16px}
+.intro .logo{margin:0 auto 18px}
+.has-banner .intro .logo{margin-top:18px}
+.video{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#0E1626;margin-top:20px}
+.video.li{aspect-ratio:auto;height:620px;background:#fff;border:1px solid var(--line)}
+.side .video.li{height:520px}
+.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.intro .video{max-width:560px;margin:22px auto 0}
+
+.plinks{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+.intro .plinks{justify-content:center;margin-top:12px}
+.plink{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;font-size:14px;font-weight:600;color:var(--ink2);text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background-color .15s var(--ease)}
+.plink svg{width:16px;height:16px;flex:none;color:var(--blue)}
+@media (hover:hover){.plink:hover{background:var(--bg)}}
+
 /* list + done */
 .intro{flex:1;padding:44px 44px 36px}
 .intro .head{text-align:center;border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:8px}
@@ -149,6 +168,8 @@ a{color:var(--blue)}
   .desc{display:none}
   .side.full .desc{display:block}
   .intro{padding:28px 20px}
+  .banner{height:120px}
+  .side .video{display:none}
   .types{grid-template-columns:1fr}
   .day{width:44px;height:44px}
   .foot{padding:0 20px 24px}
