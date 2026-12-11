@@ -109,6 +109,9 @@ a{color:var(--blue)}
 /* branding */
 .banner{height:180px;background:var(--bg) center/cover no-repeat;border-bottom:1px solid var(--line)}
 .has-banner .intro{padding-top:0}
+.card.with-top{flex-wrap:wrap;align-content:flex-start}
+.card.with-top>.banner.top{flex:0 0 100%;height:150px}
+.card.with-top>.done{flex:1 1 100%}
 .has-banner .intro .avatar{margin-top:-46px;box-shadow:0 0 0 4px #fff}
 .logo{display:block;max-height:40px;max-width:180px;object-fit:contain;margin-bottom:16px}
 .intro .logo{margin:0 auto 18px}
@@ -169,6 +172,8 @@ a{color:var(--blue)}
   .side.full .desc{display:block}
   .intro{padding:28px 20px}
   .banner{height:120px}
+  .card.with-top{flex-wrap:nowrap}
+  .card.with-top>.banner.top{height:110px;flex:none}
   .side .video{display:none}
   .types{grid-template-columns:1fr}
   .day{width:44px;height:44px}

@@ -119,6 +119,11 @@
     if (web) out += '<a class="plink" href="' + esc(web) + '" target="_blank" rel="noopener">' + ICON.globe + esc(web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')) + '</a>';
     return out ? '<div class="plinks">' + out + '</div>' : '';
   }
+  function topBanner() {
+    var b = S.type && S.type.brand;
+    var u = b && safeUrl(b.banner);
+    return u ? '<div class="banner top" style="background-image:url(&quot;' + esc(u) + '&quot;)" role="img" aria-label="Banner"></div>' : '';
+  }
   function videoHtml(b, title) {
     return b && safeUrl(b.video) ? '<div class="video' + (/linkedin\.com/.test(b.video) ? ' li' : '') + '"><iframe src="' + esc(b.video) + '" title="' + esc(title || 'Welcome video') + '" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' : '';
   }
@@ -216,8 +221,8 @@
   }
 
   function renderCalendarStep() {
-    app.className = 'card';
-    app.innerHTML = sideHtml('') +
+    app.className = 'card' + (topBanner() ? ' with-top' : '');
+    app.innerHTML = topBanner() + sideHtml('') +
       '<section class="main"><div class="calwrap"><h2>Select a date and time</h2>' +
       '<div class="monthbar"><button type="button" class="nav" id="prev" aria-label="Previous month">' + ICON.left + '</button>' +
       '<span class="m" id="mlabel"></span><button type="button" class="nav" id="next" aria-label="Next month">' + ICON.right + '</button></div>' +
@@ -387,8 +392,8 @@
         : '<input id="' + id + '" name="' + esc(q.id) + '" type="' + (q.type === 'phone' ? 'tel' : 'text') + '" maxlength="300"' + (q.required ? ' required' : '') + '>';
       qs += '<div class="field">' + lab + input + '</div>';
     });
-    app.className = 'card';
-    app.innerHTML = sideHtml(whenLine(ms)) +
+    app.className = 'card' + (topBanner() ? ' with-top' : '');
+    app.innerHTML = topBanner() + sideHtml(whenLine(ms)) +
       '<section class="main"><form class="form" id="f" novalidate><h2>Enter details</h2>' +
       '<div class="field"><label for="name">Name <span class="req">(required)</span></label><input id="name" name="name" autocomplete="name" required maxlength="100"></div>' +
       '<div class="field"><label for="email">Email <span class="req">(required)</span></label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" inputmode="email"></div>' +
@@ -459,8 +464,8 @@
     var where = res.meet_url
       ? '<li>' + ICON.video + '<span>Google Meet: <a href="' + esc(res.meet_url) + '" target="_blank" rel="noopener">' + esc(res.meet_url.replace('https://', '')) + '</a></span></li>'
       : (res.location ? '<li>' + locIcon(S.type.location_kind) + '<span>' + esc(res.location) + '</span></li>' : '');
-    app.className = 'card narrow';
-    app.innerHTML = '<div class="done"><div class="ck">' + ICON.check + '</div>' +
+    app.className = 'card narrow' + (topBanner() ? ' with-top' : '');
+    app.innerHTML = topBanner() + '<div class="done"><div class="ck">' + ICON.check + '</div>' +
       '<h1>' + (moved ? 'Your meeting has moved' : 'You are scheduled') + '</h1>' +
       '<p class="s">' + (moved ? 'An updated calendar invite is on its way.' : 'A calendar invitation is on its way to ' + (email ? '<b>' + esc(email) + '</b>' : 'your email') + '.') + '</p>' +
       '<div class="summary"><div class="who"><div class="avatar" role="img" aria-label="' + esc(S.type.host.name) + '"></div><span class="host">' + esc(S.type.host.name) + '</span></div>' +
