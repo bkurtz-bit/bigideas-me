@@ -125,8 +125,8 @@ a{color:var(--blue)}
 
 .plinks{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
 .intro .plinks{justify-content:center;margin-top:12px}
-.plink{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;font-size:14px;font-weight:600;color:var(--ink2);text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background-color .15s var(--ease)}
-.plink svg{width:16px;height:16px;flex:none;color:var(--blue)}
+.plink{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:2px 12px 0;border:1px solid var(--line);border-radius:18px;font-size:14px;font-weight:600;color:var(--ink2);text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background-color .15s var(--ease)}
+.plink svg{width:16px;height:16px;flex:none;transform:translateY(-1px);color:var(--blue)}
 @media (hover:hover){.plink:hover{background:var(--bg)}}
 
 /* list + done */
