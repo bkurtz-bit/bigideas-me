@@ -24,12 +24,20 @@
     });
   }
 
+  // Not offered in this visitor's country: show nothing that says whose page it is.
+  function blocked() {
+    document.title = 'Page not available';
+    app.className = 'card narrow';
+    app.innerHTML = '<div class="msg"><h1>Page not available</h1></div>';
+  }
+
   function api(path, opts) {
     opts = opts || {};
     var init = { method: opts.method || 'GET', headers: {} };
     if (opts.body) { init.headers['content-type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
     return fetch(API + path, init).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 451) { blocked(); return new Promise(function () {}); }
         if (!r.ok) { var e = new Error(j.error || 'Something went wrong. Please try again.'); e.status = r.status; throw e; }
         return j;
       });
