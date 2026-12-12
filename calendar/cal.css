@@ -14,8 +14,6 @@ a{color:var(--blue)}
 .page{padding:40px 20px 56px;display:flex;flex-direction:column;align-items:center}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(14,22,38,.04),0 10px 30px rgba(14,22,38,.07);width:100%;max-width:1060px;min-height:620px;display:flex;overflow:hidden;position:relative}
 .card.narrow{max-width:760px;min-height:0}
-.foot{margin-top:18px;font-size:13px;color:var(--ink3)}
-.foot a{color:var(--ink3)}
 
 /* left pane */
 .side{width:340px;flex:none;border-right:1px solid var(--line);padding:28px 26px;position:relative}
@@ -110,12 +108,12 @@ a{color:var(--blue)}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 
 /* branding */
-.banner{height:180px;background:var(--bg) center/cover no-repeat;border-bottom:1px solid var(--line)}
-.has-banner .intro{padding-top:0}
+/* whole banner, never cropped unless it is unusually tall */
+.banner{display:block;width:100%;height:auto;aspect-ratio:auto 4/1;max-height:360px;object-fit:cover;background:var(--bg)}
+.has-banner .intro{padding-top:24px}
 .card.with-top{flex-wrap:wrap;align-content:flex-start}
-.card.with-top>.banner.top{flex:0 0 100%;height:150px}
+.card.with-top>.banner.top{flex:0 0 100%;min-width:0}
 .card.with-top>.done{flex:1 1 100%}
-.has-banner .intro .avatar{margin-top:-46px;box-shadow:0 0 0 4px #fff}
 .logo{display:block;max-height:40px;max-width:180px;object-fit:contain;margin-bottom:16px}
 .intro .logo{margin:0 auto 18px}
 .has-banner .intro .logo{margin-top:18px}
@@ -174,13 +172,11 @@ a{color:var(--blue)}
   .desc{display:none}
   .side.full .desc{display:block}
   .intro{padding:28px 20px}
-  .banner{height:120px}
   .card.with-top{flex-wrap:nowrap}
-  .card.with-top>.banner.top{height:110px;flex:none}
+  .card.with-top>.banner.top{flex:none}
   .side .video{display:none}
   .types{grid-template-columns:1fr}
   .day{width:44px;height:44px}
-  .foot{padding:0 20px 24px}
 }
 @media (prefers-reduced-motion:reduce){
   .slot.picked .next,.done .ck{animation:none}

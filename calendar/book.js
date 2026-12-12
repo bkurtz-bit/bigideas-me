@@ -127,7 +127,7 @@
   function topBanner() {
     var b = S.type && S.type.brand;
     var u = b && safeUrl(b.banner);
-    return u ? '<div class="banner top" style="background-image:url(&quot;' + esc(u) + '&quot;)" role="img" aria-label="Banner"></div>' : '';
+    return u ? '<img class="banner top" src="' + esc(u) + '" alt="Banner">' : '';
   }
   function videoHtml(b, title) {
     return b && safeUrl(b.video) ? '<div class="video' + (/linkedin\.com/.test(b.video) ? ' li' : '') + '"><iframe src="' + esc(b.video) + '" title="' + esc(title || 'Welcome video') + '" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' : '';
@@ -144,7 +144,7 @@
         return '<li><button type="button" class="type" data-slug="' + esc(t.slug) + '"><span class="dot" aria-hidden="true"></span>' +
           '<span class="tt"><b>' + esc(t.title) + '</b><span>' + t.duration + ' min, ' + esc(locText(t)) + '</span></span>' + ICON.chev + '</button></li>';
       }).join('');
-      app.innerHTML = '<div style="flex:1;min-width:0">' + (banner ? '<div class="banner" style="background-image:url(&quot;' + esc(banner) + '&quot;)" role="img" aria-label="Banner"></div>' : '') +
+      app.innerHTML = '<div style="flex:1;min-width:0">' + (banner ? '<img class="banner" src="' + esc(banner) + '" alt="Banner">' : '') +
         '<div class="intro"><div class="head"><div class="avatar lg" role="img" aria-label="' + esc(p.name) + '"></div>' + logoHtml(p.brand) +
         '<h1>' + esc(p.name) + '</h1>' + (p.headline ? '<p class="hl">' + esc(p.headline) + '</p>' : '') + linksHtml(p.brand) +
         (p.welcome ? '<p class="w">' + esc(p.welcome) + '</p>' : '') + videoHtml(p.brand, 'Welcome from ' + p.name) + '</div>' +

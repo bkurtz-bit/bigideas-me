@@ -334,7 +334,7 @@
 
   // ---------- branding ----------
   var SLOTS = [
-    { k: 'banner', label: 'Header banner', hint: 'Wide image across the top of your page. About 1500 x 500 works best.', max: 2000 },
+    { k: 'banner', label: 'Header banner', hint: 'Wide image across the top of your page, shown in full. A LinkedIn banner shape (about 2000 x 500) works best.', max: 2000 },
     { k: 'photo', label: 'Headshot', hint: 'Square photo of your face. Shown in a circle.', max: 600 },
     { k: 'logo', label: 'Logo', hint: 'Optional. PNG with a clear background looks best.', max: 800 }
   ];
