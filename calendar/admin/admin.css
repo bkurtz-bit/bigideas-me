@@ -64,6 +64,12 @@ body{background:var(--bg)}
 .si{flex:1;min-width:200px}
 .si .hint{font-size:13px;color:var(--ink3);margin:2px 0 4px}
 .upl{cursor:pointer}
+.acct{border-top:1px solid var(--line);padding:14px 0}
+.acct:first-child{border-top:0;padding-top:0}
+.acct-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.acct-h b{overflow-wrap:anywhere}
+.acct-b{margin-left:auto;display:flex;gap:8px}
+.acct .chk span{overflow-wrap:anywhere;min-width:0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;font-weight:600;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.2);animation:tin .2s var(--ease);max-width:calc(100% - 40px)}
 .toast.bad{background:var(--bad)}
 @keyframes tin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}

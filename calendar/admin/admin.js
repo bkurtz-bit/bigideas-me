@@ -13,6 +13,7 @@
   // token or error from the Google sign in redirect
   var h = new URLSearchParams(location.hash.slice(1));
   var hashErr = h.get('error');
+  var added = h.get('added'), addErr = h.get('adderror');
   if (h.get('token')) { token = h.get('token'); try { localStorage.calAdmin = token; } catch (e) {} }
   if (location.hash) history.replaceState(null, '', location.pathname);
 
@@ -167,9 +168,8 @@
 
   // ---------- availability ----------
   function hoursView() {
-    Promise.all([api('/api/admin/settings'), api('/api/admin/calendars').catch(function (e) { return { error: e.message, calendars: [] }; })]).then(function (r) {
-      settings = r[0].settings;
-      var cals = r[1];
+    api('/api/admin/settings').then(function (r) {
+      settings = r.settings;
       var ov = Object.keys(settings.overrides || {}).sort();
       app.innerHTML =
         '<div class="panel"><h2>Weekly hours</h2><p class="sub">When people can book you, in your own time zone.</p>' +
@@ -185,11 +185,7 @@
         '<label class="chk"><input type="checkbox" id="ovoff" checked>Unavailable all day</label>' +
         '<span id="ovr" hidden class="rg"><input type="time" id="ova" value="09:00" step="900" aria-label="Start"> to <input type="time" id="ovb" value="12:00" step="900" aria-label="End"></span>' +
         '<button type="button" class="btn sm" id="addov">Add</button></div></div>' +
-        '<div class="panel"><h2>Calendars to check</h2><p class="sub">Busy times on these calendars block bookings. New bookings go on your main calendar.</p>' +
-        (cals.error ? '<p class="err">' + esc(cals.error) + '</p>' : cals.calendars.map(function (c) {
-          var on = settings.busy_calendars.indexOf(c.id) >= 0 || (c.primary && settings.busy_calendars.indexOf('primary') >= 0);
-          return '<label class="chk"><input type="checkbox" class="cal" value="' + esc(c.primary ? 'primary' : c.id) + '"' + (on ? ' checked' : '') + '>' + esc(c.name) + (c.primary ? ' <span class="tag">main</span>' : '') + '</label>';
-        }).join('') + '<div class="bar"><button type="button" class="btn" id="saveC">Save calendars</button></div>') + '</div>';
+        '<div class="panel"><h2>Calendars</h2><p class="sub">Which Google calendars block times is now under Settings, Connected calendars.</p></div>';
       var getH = hoursEditor(document.getElementById('wk'), settings.hours);
       document.getElementById('saveH').addEventListener('click', function () {
         save({ hours: getH(), timezone: document.getElementById('tz').value }, 'Hours saved');
@@ -207,12 +203,6 @@
           var o = Object.assign({}, settings.overrides); delete o[b.dataset.delov];
           save({ overrides: o }, 'Override removed', hoursView);
         });
-      });
-      var sc = document.getElementById('saveC');
-      if (sc) sc.addEventListener('click', function () {
-        var list = [].map.call(app.querySelectorAll('.cal:checked'), function (x) { return x.value; });
-        if (!list.length) { toast('Keep at least one calendar', true); return; }
-        save({ busy_calendars: list }, 'Calendars saved');
       });
     }).catch(function (e) { app.innerHTML = '<div class="panel"><p class="err">' + esc(e.message) + '</p></div>'; });
   }
@@ -426,6 +416,42 @@
     });
   }
 
+  // ---------- connected calendars ----------
+  function connectAccount() {
+    api('/api/admin/accounts/connect', { method: 'POST' }).then(function (j) { location.href = j.url; }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function loadAccounts() {
+    var box = document.getElementById('accts');
+    api('/api/admin/accounts').then(function (j) {
+      box.innerHTML = j.accounts.map(function (a, i) {
+        return '<div class="acct" data-i="' + i + '"><div class="acct-h"><b>' + esc(a.email) + '</b>' + (a.main ? '<span class="tag">main, new bookings go here</span>' : '') +
+          (a.main ? '' : '<span class="acct-b">' + (a.status === 'expired' ? '<button type="button" class="btn sm" data-recon>Reconnect</button>' : '') +
+            '<button type="button" class="btn ghost sm" data-drop>Disconnect</button></span>') + '</div>' +
+          (a.status === 'expired' ? '<p class="err">Google access has ended, so this account is not blocking any times.</p>' : a.status === 'error' ? '<p class="err">Could not load these calendars. Refresh to try again.</p>' : '') +
+          a.calendars.map(function (c) {
+            return '<label class="chk"><input type="checkbox" value="' + esc(c.id) + '"' + (c.on ? ' checked' : '') + '><span>' + esc(c.name) + '</span></label>';
+          }).join('') + '</div>';
+      }).join('');
+      box.querySelectorAll('.acct').forEach(function (el) {
+        var a = j.accounts[+el.dataset.i];
+        el.addEventListener('change', function (ev) {
+          var list = [].map.call(el.querySelectorAll('input:checked'), function (x) { return x.value; });
+          if (a.main && !list.length) { ev.target.checked = true; toast('Keep at least one calendar ticked on your main account', true); return; }
+          if (a.main) { save({ busy_calendars: list }, 'Calendars saved'); return; }
+          api('/api/admin/accounts', { method: 'PUT', body: { email: a.email, calendars: list } }).then(function () { toast('Calendars saved'); })
+            .catch(function (e) { ev.target.checked = !ev.target.checked; toast(e.message, true); });
+        });
+        var rc = el.querySelector('[data-recon]'), dr = el.querySelector('[data-drop]');
+        if (rc) rc.addEventListener('click', connectAccount);
+        if (dr) dr.addEventListener('click', function () {
+          if (!window.confirm('Disconnect ' + a.email + '? Its events will stop blocking times.')) return;
+          api('/api/admin/accounts', { method: 'DELETE', body: { email: a.email } }).then(function () { toast('Disconnected'); loadAccounts(); }).catch(function (e) { toast(e.message, true); });
+        });
+      });
+    }).catch(function (e) { box.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+  }
+
   // ---------- settings ----------
   function settingsView() {
     Promise.all([api('/api/admin/settings'), api('/api/admin/me')]).then(function (r) {
@@ -437,6 +463,8 @@
         '<p class="status' + (ok || g.fake ? '' : ' bad') + '"><i></i>' + (g.fake ? 'Test mode (fake Google)' : ok ? 'Connected as ' + esc(me.email) : g.status === 'expired' ? 'Connection expired, please reconnect' : 'Not connected') + '</p>' +
         '<div class="bar"><a class="btn sm" href="' + esc(API) + '/auth/google/start?connect=1">' + (ok ? 'Reconnect' : 'Connect Google') + '</a>' +
         (g.connected ? '<button type="button" class="btn ghost sm" id="disc">Disconnect</button>' : '') + '</div></div>' +
+        '<div class="panel"><h2>Connected calendars</h2><p class="sub">If any ticked calendar is busy, that time is closed to guests. Guests never see these accounts or events.</p><div id="accts"><p class="empty">Loading...</p></div>' +
+        '<div class="bar"><button type="button" class="btn" id="addAcct">Connect another Google account</button></div></div>' +
         brandingPanel(brand) + remindersPanel() +
         '<div class="panel"><h2>Your booking page</h2><p class="sub">Shown at the top of <a href="' + esc(SITE) + '" target="_blank" rel="noopener">' + esc(SITE.replace(/^https?:\/\//, '')) + '</a></p>' +
         '<div class="grid2"><div class="field"><label for="nm">Name</label><input id="nm" maxlength="100" value="' + esc(settings.name) + '"></div>' +
@@ -450,6 +478,8 @@
       });
       document.getElementById('out').addEventListener('click', function () { signOut(false); });
       bindBranding();
+      loadAccounts();
+      document.getElementById('addAcct').addEventListener('click', connectAccount);
       document.getElementById('saveR').addEventListener('click', function () {
         var v = [].map.call(app.querySelectorAll('[data-rem]:checked'), function (c) { return +c.dataset.rem; });
         if (v.length > 3) { toast('Pick up to 3 reminders', true); return; }
@@ -468,7 +498,10 @@
     Promise.all([api('/api/admin/me'), api('/api/admin/settings')]).then(function (r) {
       me = r[0]; settings = r[1].settings;
       tabs.hidden = false;
-      show(me.google.connected || me.google.fake ? 'bookings' : 'settings');
+      show((me.google.connected || me.google.fake) && !added && !addErr ? 'bookings' : 'settings');
+      if (added) toast('Google account connected');
+      else if (addErr) toast({ main: 'That is already your main account. Pick a different one.', calendar_scope: 'Please tick both calendar boxes on the Google screen.', access_denied: 'Google sign in was cancelled.' }[addErr] || 'Could not connect that account. Please try again.', true);
+      added = addErr = null;
     }).catch(function (e) { if (token) app.innerHTML = '<div class="panel"><p class="err">' + esc(e.message) + '</p></div>'; });
   }
   boot();
